@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌤️ طقس المدن المغربية</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 20px;
+    transition: background 1s ease;
+  }
+  
+  body.sunny { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); }
+  body.cloudy { background: linear-gradient(135deg, #a8c0ff 0%, #3f2b96 100%); }
+  body.rainy { background: linear-gradient(135deg, #4b6cb7 0%, #182848 100%); }
+  body.night { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%); }
+  
+  .container { max-width: 1200px; margin: auto; }
+  
+  header {
+    background: rgba(255,255,255,0.95);
+    border-radius: 20px;
+    padding: 30px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    margin-bottom: 25px;
+    backdrop-filter: blur(10px);
+  }
+  
+  header h1 { color: #2c3e50; font-size: 2.3em; margin-bottom: 10px; }
+  header p { color: #7f8c8d; font-size: 1.05em; }
+  
+  .api-info {
+    background: #e8f5e9;
+    color: #2e7d32;
+    padding: 8px 15px;
+    border-radius: 20px;
+    display: inline-block;
+    margin-top: 10px;
+    font-size: 0.9em;
+    font-weight: bold;
+  }
+  
+  .refresh-btn {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    padding: 15px 40px;
+    border-radius: 30px;
+    font-size: 1.1em;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+    transition: all 0.3s;
+    margin-top: 15px;
+  }
+  
+  .refresh-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.3); }
+  .refresh-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .refresh-btn.loading { animation: pulse 1.5s infinite; }
+  
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+  
+  .last-update { color: #7f8c8d; font-size: 0.9em; margin-top: 10px; }
+  
+  .cities-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 20px;
+  }
+  
+  .city-card {
+    background: rgba(255,255,255,0.95);
+    border-radius: 20px;
+    padding: 25px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    transition: transform 0.3s;
+    backdrop-filter: blur(10px);
+  }
+  
+  .city-card:hover { transform: translateY(-5px); }
+  
+  .city-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #ecf0f1;
+  }
+  
+  .city-name { font-size: 1.6em; color: #2c3e50; font-weight: bold; }
+  .weather-icon { font-size: 3em; }
+  
+  .current-weather { text-align: center; margin-bottom: 20px; }
+  .temperature { font-size: 4em; font-weight: bold; color: #2c3e50; line-height: 1; }
+  .temperature sup { font-size: 0.5em; color: #7f8c8d; }
+  .weather-desc { font-size: 1.2em; color: #7f8c8d; margin-top: 5px; }
+  .feels-like { color: #95a5a6; font-size: 0.95em; margin-top: 5px; }
+  
+  .weather-details {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  
+  .detail-item { background: #f8f9fa; padding: 12px; border-radius: 10px; text-align: center; }
+  .detail-label { color: #7f8c8d; font-size: 0.85em; margin-bottom: 5px; }
+  .detail-value { color: #2c3e50; font-size: 1.1em; font-weight: bold; }
+  
+  .forecast-title { color: #2c3e50; font-size: 1.1em; margin-bottom: 12px; font-weight: bold; }
+  .forecast-grid { display: grid; gap: 8px; }
+  
+  .forecast-item {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    background: #f8f9fa;
+    padding: 10px 12px;
+    border-radius: 10px;
+    gap: 10px;
+  }
+  
+  .forecast-day { color: #2c3e50; font-weight: bold; font-size: 0.95em; }
+  .forecast-icon { font-size: 1.5em; text-align: center; }
+  .forecast-temps { text-align: left; font-size: 0.9em; }
+  .temp-max { color: #e74c3c; font-weight: bold; }
+  .temp-min { color: #3498db; }
+  
+  .error-card {
+    background: #fee;
+    border: 2px solid #e74c3c;
+    border-radius: 15px;
+    padding: 20px;
+    text-align: center;
+    color: #c0392b;
+  }
+  
+  .loading-card { text-align: center; padding: 40px; color: #7f8c8d; }
+  
+  .spinner {
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #667eea;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 15px;
+  }
+  
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  
+  @media(max-width: 600px) {
+    header h1 { font-size: 1.6em; }
+    .temperature { font-size: 3em; }
+    .cities-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🌤️ طقس المدن المغربية</h1>
+    <p>توقعات الطقس المباشرة لمدن المملكة</p>
+    <div class="api-info">✅ Open-Meteo API - مجاني بدون مفتاح</div>
+    <br>
+    <button class="refresh-btn" id="refreshBtn" onclick="loadAllCities()">
+      🔄 تحديث البيانات
+    </button>
+    <div class="last-update" id="lastUpdate"></div>
+  </header>
+
+  <div class="cities-grid" id="citiesGrid">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div>جاري تحميل بيانات الطقس...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====== المدن المغربية المستهدفة ======
+// تم إضافة الإحداثيات المباشرة للبهاليل لضمان الدقة وتجاوز أي نقص في قاعدة البيانات العالمية
+const cities = [
+  { name: 'فاس', searchName: 'Fes' },
+  { name: 'البهاليل', lat: 33.833, lon: -4.267 }, // إحداثيات دقيقة (قرب صفرو)
+  { name: 'بوسكورة', searchName: 'Bouskoura' },
+  { name: 'بني ملال', searchName: 'Beni Mellal' }
+];
+
+// ====== ترجمة رموز الطقس WMO ======
+const weatherCodes = {
+  0: { desc: 'سماء صافية', icon: '☀️', type: 'sunny' },
+  1: { desc: 'غائم جزئياً', icon: '🌤️', type: 'sunny' },
+  2: { desc: 'غائم جزئياً', icon: '⛅', type: 'cloudy' },
+  3: { desc: 'غائم', icon: '☁️', type: 'cloudy' },
+  45: { desc: 'ضباب', icon: '🌫️', type: 'cloudy' },
+  48: { desc: 'ضباب متجمد', icon: '🌫️', type: 'cloudy' },
+  51: { desc: 'رذاذ خفيف', icon: '🌦️', type: 'rainy' },
+  53: { desc: 'رذاذ معتدل', icon: '🌦️', type: 'rainy' },
+  55: { desc: 'رذاذ كثيف', icon: '🌧️', type: 'rainy' },
+  61: { desc: 'مطر خفيف', icon: '🌦️', type: 'rainy' },
+  63: { desc: 'مطر معتدل', icon: '🌧️', type: 'rainy' },
+  65: { desc: 'مطر غزير', icon: '🌧️', type: 'rainy' },
+  71: { desc: 'ثلج خفيف', icon: '🌨️', type: 'rainy' },
+  73: { desc: 'ثلج معتدل', icon: '❄️', type: 'rainy' },
+  75: { desc: 'ثلج كثيف', icon: '❄️', type: 'rainy' },
+  80: { desc: 'زخات مطر خفيفة', icon: '🌦️', type: 'rainy' },
+  81: { desc: 'زخات مطر معتدلة', icon: '🌧️', type: 'rainy' },
+  82: { desc: 'زخات مطر عنيفة', icon: '⛈️', type: 'rainy' },
+  95: { desc: 'عاصفة رعدية', icon: '⛈️', type: 'rainy' },
+  96: { desc: 'عاصفة رعدية مع برد', icon: '⛈️', type: 'rainy' },
+  99: { desc: 'عاصفة رعدية شديدة', icon: '⛈️', type: 'rainy' }
+};
+
+const dayNames = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+// ====== جلب إحداثيات المدينة (للمدن التي لا تملك إحداثيات مدمجة) ======
+async function getCityCoordinates(searchName) {
+  try {
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(searchName)}&country=MA&count=1&language=ar&format=json`;
+    const response = await fetch(url);
+    const data = await response.json();
+    if (data.results && data.results.length > 0) {
+      return { lat: data.results[0].latitude, lon: data.results[0].longitude };
+    }
+    return null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// ====== جلب توقعات الطقس ======
+async function getWeatherForecast(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=Africa%2FCasablanca&forecast_days=7&wind_speed_unit=kmh`;
+  const response = await fetch(url);
+  return await response.json();
+}
+
+// ====== تحديث خلفية الصفحة ======
+function updateBodyTheme(weatherCode, isDay) {
+  document.body.className = '';
+  if (!isDay) { document.body.classList.add('night'); return; }
+  const info = weatherCodes[weatherCode];
+  if (info) document.body.classList.add(info.type);
+}
+
+// ====== إنشاء بطاقة المدينة ======
+function createCityCard(cityName, weatherData) {
+  const current = weatherData.current;
+  const daily = weatherData.daily;
+  const weatherInfo = weatherCodes[current.weather_code] || { desc: 'غير معروف', icon: '❓', type: 'cloudy' };
+  
+  if (cityName === cities[0].name) updateBodyTheme(current.weather_code, current.is_day);
+  
+  let forecastHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(daily.time[i]);
+    const dayName = i === 0 ? 'اليوم' : dayNames[date.getDay()];
+    const dayWeather = weatherCodes[daily.weather_code[i]] || { icon: '❓' };
+    forecastHTML += `
+      <div class="forecast-item">
+        <div class="forecast-day">${dayName}</div>
+        <div class="forecast-icon">${dayWeather.icon}</div>
+        <div class="forecast-temps">
+          <span class="temp-max">${Math.round(daily.temperature_2m_max[i])}°</span>
+          <span class="temp-min"> / ${Math.round(daily.temperature_2m_min[i])}°</span>
+        </div>
+      </div>`;
+  }
+  
+  return `
+    <div class="city-card">
+      <div class="city-header">
+        <div class="city-name">📍 ${cityName}</div>
+        <div class="weather-icon">${weatherInfo.icon}</div>
+      </div>
+      <div class="current-weather">
+        <div class="temperature">${Math.round(current.temperature_2m)}<sup>°C</sup></div>
+        <div class="weather-desc">${weatherInfo.desc}</div>
+        <div class="feels-like">الإحساس الفعلي: ${Math.round(current.apparent_temperature)}°C</div>
+      </div>
+      <div class="weather-details">
+        <div class="detail-item"><div class="detail-label">💧 الرطوبة</div><div class="detail-value">${current.relative_humidity_2m}%</div></div>
+        <div class="detail-item"><div class="detail-label">💨 الرياح</div><div class="detail-value">${Math.round(current.wind_speed_10m)} كم/س</div></div>
+        <div class="detail-item"><div class="detail-label">🌡️ العظمى</div><div class="detail-value">${Math.round(daily.temperature_2m_max[0])}°C</div></div>
+        <div class="detail-item"><div class="detail-label">❄️ الصغرى</div><div class="detail-value">${Math.round(daily.temperature_2m_min[0])}°C</div></div>
+      </div>
+      <div class="forecast-title">📅 توقعات 7 أيام</div>
+      <div class="forecast-grid">${forecastHTML}</div>
+    </div>`;
+}
+
+// ====== تحميل بيانات كل المدن ======
+async function loadAllCities() {
+  const btn = document.getElementById('refreshBtn');
+  const grid = document.getElementById('citiesGrid');
+  const lastUpdate = document.getElementById('lastUpdate');
+  
+  btn.disabled = true;
+  btn.classList.add('loading');
+  btn.textContent = '⏳ جاري التحديث...';
+  
+  grid.innerHTML = cities.map(c => `<div class="loading-card"><div class="spinner"></div><div>جاري تحميل ${c.name}...</div></div>`).join('');
+  
+  let html = '';
+  
+  for (const city of cities) {
+    try {
+      let coords;
+      // إذا كانت المدينة تملك إحداثيات مدمجة (مثل البهاليل)، نستخدمها مباشرة
+      if (city.lat && city.lon) {
+        coords = { lat: city.lat, lon: city.lon };
+      } else {
+        coords = await getCityCoordinates(city.searchName);
+      }
+      
+      if (!coords) {
+        html += `<div class="city-card"><div class="city-header"><div class="city-name">❌ ${city.name}</div></div><div class="error-card">لم يتم العثور على المدينة</div></div>`;
+        continue;
+      }
+      
+      const weather = await getWeatherForecast(coords.lat, coords.lon);
+      html += createCityCard(city.name, weather);
+      
+    } catch (error) {
+      html += `<div class="city-card"><div class="city-header"><div class="city-name">❌ ${city.name}</div></div><div class="error-card">خطأ في الاتصال بالإنترنت</div></div>`;
+    }
+  }
+  
+  grid.innerHTML = html;
+  
+  const now = new Date();
+  lastUpdate.textContent = `🕐 آخر تحديث: ${now.toLocaleDateString('ar-MA')} - ${now.toLocaleTimeString('ar-MA', { hour: '2-digit', minute: '2-digit' })}`;
+  
+  btn.disabled = false;
+  btn.classList.remove('loading');
+  btn.textContent = '🔄 تحديث البيانات';
+}
+
+window.addEventListener('load', loadAllCities);
+</script>
+</body>
+</html>
